@@ -45,10 +45,6 @@ This repository contains the open source drift-detection-manager. Two features a
 
 With this open source build, `--watch-namespaces` is ignored (all namespaces are watched) and `--group-config-map` makes drift-detection-manager exit with an error saying a premium feature is required.
 
-## Extending drift-detection-manager
-
-`pkg/app` is the entry point (`app.Run()`). A different build can provide the premium features, before calling `app.Run()`, with `app.SetGroupRunner` and `app.SetWatchScopeFactory`.
-
 ## Contributing
 
 ❤️ Your contributions are always welcome! If you want to contribute, have questions, noticed any bug or want to get the latest project news, you can connect with us in the following ways:
