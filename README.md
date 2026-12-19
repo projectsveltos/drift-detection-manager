@@ -1,4 +1,6 @@
 [![CI](https://github.com/projectsveltos/drift-detection-manager/actions/workflows/main.yaml/badge.svg)](https://github.com/projectsveltos/drift-detection-manager/actions)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/projectsveltos/drift-detection-manager/badge)](https://scorecard.dev/viewer/?uri=github.com/projectsveltos/drift-detection-manager)
+[![CodeQL](https://github.com/projectsveltos/drift-detection-manager/actions/workflows/codeql.yaml/badge.svg)](https://github.com/projectsveltos/drift-detection-manager/actions/workflows/codeql.yaml)
 [![Release](https://img.shields.io/github/v/release/projectsveltos/drift-detection-manager)](https://github.com/projectsveltos/drift-detection-manager/releases)
 [![License](https://img.shields.io/badge/license-Apache-blue.svg)](LICENSE)
 [![Slack](https://img.shields.io/badge/join%20slack-%23projectsveltos-brighteen)](https://join.slack.com/t/projectsveltos/shared_invite/zt-1hraownbr-W8NTs6LTimxLPB8Erj8Q6Q)
