@@ -18,7 +18,7 @@ spec:
         - "--cluster-type="
         - "--current-cluster=managed-cluster"
         - "--run-mode=do-not-send-updates"
-        - "--version=main"
+        - "--version=v1.19.0"
         - "--watch-namespaces="
         env:
         - name: TOTAL_MEMORY_LIMIT
