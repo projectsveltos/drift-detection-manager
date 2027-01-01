@@ -16,6 +16,14 @@ limitations under the License.
 
 package app
 
+import (
+	"net/http"
+
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/rest"
+)
+
 // GetGroupRunner returns the GroupRunner Run would use.
 func GetGroupRunner() GroupRunner {
 	return groupRunner
@@ -24,4 +32,33 @@ func GetGroupRunner() GroupRunner {
 // GetWatchScopeFactory returns the WatchScopeFactory Run would use.
 func GetWatchScopeFactory() WatchScopeFactory {
 	return watchScopeFactory
+}
+
+// SetInsecureDiagnostics sets --insecure-diagnostics and returns a function restoring its value.
+func SetInsecureDiagnostics(insecure bool) func() {
+	previous := insecureDiagnostics
+	insecureDiagnostics = insecure
+	return func() { insecureDiagnostics = previous }
+}
+
+// NewSharedMapperProvider returns the method handing out the shared REST mapper, built with
+// newMapper instead of the real one.
+func NewSharedMapperProvider(
+	newMapper func(*rest.Config, *http.Client) (meta.RESTMapper, error),
+) func(*rest.Config, *http.Client) (meta.RESTMapper, error) {
+
+	provider := &sharedMapperProvider{newMapper: newMapper}
+	return provider.get
+}
+
+// GetWorkerMapperProvider returns the MapperProvider the manager of a worker is created with.
+func GetWorkerMapperProvider() func(*rest.Config, *http.Client) (meta.RESTMapper, error) {
+	return getWorkerCtrlOptions(runtime.NewScheme(), ClusterRef{}).MapperProvider
+}
+
+// ResetSharedMapper forgets the shared REST mapper, so that the next worker creates it again.
+func ResetSharedMapper() {
+	mgmtMapperProvider.mu.Lock()
+	defer mgmtMapperProvider.mu.Unlock()
+	mgmtMapperProvider.mapper = nil
 }
