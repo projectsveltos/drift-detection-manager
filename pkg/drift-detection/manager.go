@@ -36,10 +36,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
-	memory "k8s.io/client-go/discovery/cached"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
-	"k8s.io/client-go/restmapper"
 	"k8s.io/client-go/tools/events"
 	"k8s.io/utils/dump"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -168,7 +166,7 @@ type manager struct {
 
 	eventRecorder events.EventRecorder
 
-	remoteMapper        meta.RESTMapper
+	remoteMapper        remoteRESTMapper
 	remoteDynamicClient dynamic.Interface
 	remoteClientReady   bool
 }
@@ -515,7 +513,7 @@ func (m *manager) tryInitialize() error {
 		return fmt.Errorf("discovery client error: %w", err)
 	}
 
-	mapper := restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(dc))
+	mapper := newGroupVersionMapper(dc)
 
 	dClient, err := dynamic.NewForConfig(m.remoteRestConfig)
 	if err != nil {
@@ -596,26 +594,11 @@ func (m *manager) isWithinWatchScope(gvk schema.GroupVersionKind, namespace stri
 	return m.watchScope.Includes(namespace), nil
 }
 
-// restMapping resolves gvk's REST mapping, resetting the cached remoteMapper and retrying once
-// if the first lookup comes back with no match -- for example because gvk's CRD was installed
-// after this manager started, so the mapper's discovery cache predates it. Without this, such a
-// kind would never become watchable until the pod restarts and rebuilds the mapper from scratch.
+// restMapping resolves gvk's REST mapping. If gvk's group version or CRD was not in the cluster the
+// last time it was looked at (for example, the CRD was installed after this manager started), the
+// mapper looks at the cluster again: without this, such a kind would never become watchable until
+// the pod restarts.
 func (m *manager) restMapping(gvk *schema.GroupVersionKind) (*meta.RESTMapping, error) {
-	mapping, err := m.remoteMapper.RESTMapping(gvk.GroupKind(), gvk.Version)
-	if err == nil {
-		return mapping, nil
-	}
-
-	if !errors.Is(err, &meta.NoKindMatchError{}) {
-		return nil, err
-	}
-
-	resettable, ok := m.remoteMapper.(*restmapper.DeferredDiscoveryRESTMapper)
-	if !ok {
-		return nil, err
-	}
-	resettable.Reset()
-
 	return m.remoteMapper.RESTMapping(gvk.GroupKind(), gvk.Version)
 }
 

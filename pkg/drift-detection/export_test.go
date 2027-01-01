@@ -23,7 +23,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
@@ -161,8 +160,20 @@ func (m *manager) IsRemoteClientReady() bool {
 
 // SetRemoteMapper overrides the manager's remoteMapper, for tests that need to control exactly
 // what the mapper knows about (e.g. simulating a CRD installed after startup).
-func (m *manager) SetRemoteMapper(mapper meta.RESTMapper) {
+func (m *manager) SetRemoteMapper(mapper RemoteRESTMapper) {
 	m.remoteMapper = mapper
+}
+
+// RemoteRESTMapper is what the manager uses to map the kinds it watches to REST resources.
+type RemoteRESTMapper = remoteRESTMapper
+
+// GroupVersionDiscoverer is what the mapper of the managed cluster needs from a discovery client.
+type GroupVersionDiscoverer = groupVersionDiscoverer
+
+// NewGroupVersionMapper returns the mapper the manager uses for a managed cluster, backed by
+// discovery.
+func NewGroupVersionMapper(discovery GroupVersionDiscoverer) RemoteRESTMapper {
+	return newGroupVersionMapper(discovery)
 }
 
 // IsWithinWatchScope calls isWithinWatchScope under the manager lock, since that method
