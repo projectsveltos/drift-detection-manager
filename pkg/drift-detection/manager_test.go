@@ -31,9 +31,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	memory "k8s.io/client-go/discovery/cached"
 	fakediscovery "k8s.io/client-go/discovery/fake"
-	"k8s.io/client-go/restmapper"
 	clientgotesting "k8s.io/client-go/testing"
 	"k8s.io/klog/v2/textlogger"
 
@@ -348,7 +346,7 @@ var _ = Describe("Manager: restMapping", func() {
 		cancel()
 	})
 
-	It("resets the cached mapper and retries once a kind becomes available", func() {
+	It("looks the kind up again in the cluster once it becomes available", func() {
 		// Reproduces https://github.com/projectsveltos/addon-controller/issues/1999: a CRD
 		// installed after drift-detection-manager started was never picked up, because the
 		// cached remote RESTMapper's discovery data predates it and nothing ever invalidated
@@ -362,11 +360,7 @@ var _ = Describe("Manager: restMapping", func() {
 		gvk := schema.GroupVersionKind{Group: widgetGroupForTests, Version: apiVersionV1, Kind: widgetKind}
 
 		// Start out as a real cluster would before the CRD exists: discovery reports some
-		// other, unrelated resource, but nothing for this group/version. A real apiserver
-		// never reports zero groups at all; a fake with genuinely no resources trips a
-		// different guard in DeferredDiscoveryRESTMapper (an empty discovery response is
-		// never cached as valid), so a harmless unrelated resource keeps this test on the
-		// same code path production hits.
+		// other, unrelated resource, but nothing for this group/version.
 		fakeDiscovery := &fakediscovery.FakeDiscovery{Fake: &clientgotesting.Fake{
 			Resources: []*metav1.APIResourceList{
 				{
@@ -377,15 +371,15 @@ var _ = Describe("Manager: restMapping", func() {
 				},
 			},
 		}}
-		mapper := restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(fakeDiscovery))
+		mapper := driftdetection.NewGroupVersionMapper(fakeDiscovery)
 		manager.SetRemoteMapper(mapper)
 
 		_, err = driftdetection.RestMapping(manager, &gvk)
 		Expect(err).To(HaveOccurred())
 		Expect(errors.Is(err, &meta.NoKindMatchError{})).To(BeTrue())
 
-		// The CRD is now installed and Established: discovery would report it on a fresh
-		// fetch, but the mapper's cache was built before this happened.
+		// The CRD is now installed and Established: discovery reports it on a fresh fetch,
+		// but the mapper looked at the cluster before this happened.
 		fakeDiscovery.Resources = append(fakeDiscovery.Resources, &metav1.APIResourceList{
 			GroupVersion: gvk.GroupVersion().String(),
 			APIResources: []metav1.APIResource{
@@ -398,7 +392,7 @@ var _ = Describe("Manager: restMapping", func() {
 		Expect(mapping.Resource.Resource).To(Equal(widgetPlural))
 	})
 
-	It("isWithinWatchScope resets the cached mapper and retries once a kind becomes available", func() {
+	It("isWithinWatchScope looks the kind up again in the cluster once it becomes available", func() {
 		allowedNamespace := randomString()
 
 		Expect(driftdetection.InitializeManagerWithSkip(watcherCtx, logger, testEnv.Config, testEnv.Config, testEnv.Client,
@@ -424,7 +418,7 @@ var _ = Describe("Manager: restMapping", func() {
 				},
 			},
 		}}
-		mapper := restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(fakeDiscovery))
+		mapper := driftdetection.NewGroupVersionMapper(fakeDiscovery)
 		manager.SetRemoteMapper(mapper)
 
 		_, err = manager.IsWithinWatchScope(gvk, allowedNamespace)
